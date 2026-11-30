@@ -8,60 +8,48 @@
 </head>
 <body>
 <header class="top">
-  <b class="logo">MyLife</b>
+  <b class="logo">▟ MyLife</b>
   <nav id="nav">
-    <button data-t="cal" class="on">일정 관리</button>
-    <button data-t="ana">시간 분석</button>
-    <button data-t="sta">월간 통계</button>
-    <button data-t="led">가계부</button>
-    <button data-t="wor">운동</button>
-    <button data-t="set">설정</button>
+    <button data-t="cal" class="on">▣ 일정 관리</button>
+    <button data-t="ana">◔ 시간 분석</button>
+    <button data-t="sta">▥ 월간 통계</button>
+    <button data-t="led">▤ 가계부</button>
+    <button data-t="wor">♥ 운동</button>
+    <button data-t="set">⚙ 설정</button>
   </nav>
-  <div class="month" id="monthNav">
-    <button id="prev" aria-label="이전 달">‹</button><span id="mLabel"></span><button id="next" aria-label="다음 달">›</button>
-  </div>
+  <div class="month" id="monthNav"><button id="prev" aria-label="이전 달">‹</button><span id="mLabel"></span><button id="next" aria-label="다음 달">›</button></div>
 </header>
-
 <main>
   <section id="v-cal">
-    <div class="head"><h2>일정 관리</h2><button class="pri" id="addSch">+ 일정 추가</button></div>
-    <div class="grid2">
-      <div class="card"><div id="calendar" class="cal"></div>
-        <div class="legend" id="legend"></div></div>
-      <div class="card"><h3 id="dayTitle"></h3><div id="dayList"></div><div id="daySum" class="sum"></div></div>
+    <div class="head"><h2><i class="ico">▣</i>일정 관리</h2><button class="pri" id="addSch">+ 일정 추가</button></div>
+    <div class="cal-layout">
+      <div class="card"><div class="calnav"><button id="prev2" aria-label="이전 달">‹</button><b id="mLabel2"></b><button id="next2" aria-label="다음 달">›</button></div>
+        <div id="calendar" class="cal"></div><div class="legend" id="legend"></div></div>
+      <div class="card"><h3 id="dayTitle"></h3>
+        <div class="tlw"><div class="hours" id="hours"></div><div class="tl" id="dayList"></div><div class="side" id="daySum"></div></div></div>
     </div>
   </section>
-
   <section id="v-ana" hidden></section>
   <section id="v-sta" hidden></section>
-
   <section id="v-led" hidden>
-    <div class="head"><h2>가계부</h2>
-      <div><button class="pri" id="addIn">+ 수입 추가</button> <button class="red" id="addOut">+ 지출 추가</button></div></div>
-    <div id="ledSum" class="cards3"></div>
-    <div class="grid2">
-      <div class="card"><h3>수입</h3><div id="inList"></div></div>
-      <div class="card"><h3>지출</h3><div id="outList"></div></div>
-    </div>
+    <div class="head"><h2><i class="ico">▤</i>가계부</h2>
+      <div class="btns"><button class="o g" data-t="in" data-k="fixed">+ 고정 수입 추가</button><button class="o g" data-t="in" data-k="flex">+ 변동 수입 추가</button>
+      <button class="o r" data-t="out" data-k="fixed">+ 고정 지출 추가</button><button class="o p" data-t="out" data-k="flex">+ 변동 지출 추가</button></div></div>
+    <div id="ledSum" class="cards3"></div><div id="ledBody"></div>
   </section>
-
   <section id="v-wor" hidden>
-    <div class="head"><h2>운동</h2></div>
+    <div class="head"><h2><i class="ico">♥</i>운동</h2></div>
     <div class="grid2">
       <div class="card"><h3>요일별 루틴</h3><div id="routines"></div></div>
       <div class="card"><h3>운동 기록 (이번 달)</h3>
-        <form id="logForm" class="row">
-          <input type="date" name="date" required><input name="name" placeholder="운동 종류" required>
-          <input name="min" type="number" min="1" placeholder="분" required><button class="pri">기록</button>
-        </form><div id="logList"></div></div>
+        <form id="logForm" class="row"><input type="date" name="date" required><input name="name" placeholder="운동 종류" required><input name="min" type="number" min="1" placeholder="분" required><button class="pri">기록</button></form>
+        <div id="logList"></div></div>
     </div>
   </section>
-
   <section id="v-set" hidden>
-    <div class="head"><h2>설정</h2></div>
+    <div class="head"><h2><i class="ico">⚙</i>설정</h2></div>
     <div class="card narrow">
-      <label>테마
-        <select id="theme"><option value="light">라이트</option><option value="dark">다크</option></select></label>
+      <label>테마<select id="theme"><option value="light">라이트</option><option value="dark">다크</option></select></label>
       <label>백업 파일 저장 <button id="exp">내려받기</button></label>
       <label>백업 파일 불러오기 <input type="file" id="imp" accept=".json"></label>
       <label>모든 데이터 지우기 <button class="red" id="reset">초기화</button></label>
@@ -72,10 +60,8 @@
 
 <dialog id="schDlg"><form id="schForm" method="dialog">
   <h3 id="schTitle">일정 추가</h3>
-  <label>제목<input name="title" required></label>
-  <label>유형<select name="cat">
-    <option value="fixed">고정</option><option value="flex">변동</option>
-    <option value="important">중요</option><option value="rest">휴식</option></select></label>
+  <label>일정 제목<input name="title" required></label>
+  <label>일정 유형<select name="cat"><option value="fixed">고정</option><option value="flex">변동</option><option value="important">중요</option><option value="rest">휴식</option></select></label>
   <label>날짜<input type="date" name="date" required></label>
   <div class="row"><label>시작<input type="time" name="start" required></label><label>종료<input type="time" name="end" required></label></div>
   <label>반복<select name="repeat"><option value="none">없음</option><option value="daily">매일</option><option value="weekly">매주 (같은 요일)</option></select></label>
@@ -86,13 +72,13 @@
 
 <dialog id="ledDlg"><form id="ledForm" method="dialog">
   <h3 id="ledTitle">추가</h3>
-  <label>구분<select name="kind"><option value="fixed">고정 (매월 반복)</option><option value="flex">변동 (이번 달만)</option></select></label>
+  <label>항목 유형<select name="kind"><option value="fixed">고정 (매월 반복)</option><option value="flex">변동 (그 달만)</option><option value="util">공과금·월세 (인원 분담)</option></select></label>
   <label>항목명<input name="name" required></label>
   <label>금액 (원)<input name="amount" type="number" min="0" required></label>
+  <label id="ledPeople" hidden>인원<input name="people" type="number" min="1" value="1"></label>
   <label>날짜<input type="date" name="date" required></label>
   <div class="row end"><button type="button" data-close>취소</button><button class="pri">저장</button></div>
 </form></dialog>
-
 <script src="app.js"></script>
 </body>
 </html>

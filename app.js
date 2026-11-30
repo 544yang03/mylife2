@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- 데이터 (브라우저 localStorage) ---------- */
 const KEY = 'mylife-v1';
-const CATS = { fixed: ['고정', '#34c06b'], flex: ['변동', '#8b7cf6'], important: ['중요', '#f0647a'], rest: ['휴식', '#9aa3b2'] };
+const CATS = { fixed: ['고정', '#35b86b'], flex: ['변동', '#a394f5'], important: ['중요', '#ec5b6e'], rest: ['휴식', '#5b4ee8'] };
 const DAYS = '일월화수목금토';
 let S = { schedules: [], ledger: [], routines: {}, logs: [], theme: 'light' };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -46,8 +46,17 @@ function donut(h, all) {
 }
 
 /* ---------- 렌더링 ---------- */
+const fm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h}시간${r ? ' ' + r + '분' : ''}` : `${r}분`; };
+function blocks(ds) {
+  const p = new Date(ds + 'T00:00'); p.setDate(p.getDate() - 1);
+  const out = [];
+  dayItems(ymd(p)).forEach(s => { if (mm(s.end) < mm(s.start)) out.push({ ...s, a: 0, b: mm(s.end) }); });
+  dayItems(ds).forEach(s => out.push({ ...s, a: mm(s.start), b: Math.min(1440, mm(s.start) + dur(s)) }));
+  return out;
+}
 function renderCal() {
   const y = view.getFullYear(), m = view.getMonth();
+  $('#mLabel2').textContent = `${y}년 ${m + 1}월`;
   let html = [...DAYS].map(d => `<div class="dow">${d}</div>`).join('');
   for (let i = 0; i < new Date(y, m, 1).getDay(); i++) html += '<span></span>';
   for (let d = 1; d <= dim(y, m); d++) {
@@ -55,16 +64,15 @@ function renderCal() {
     html += `<button data-d="${ds}" class="${ds === sel ? 'sel' : ''} ${ds === today ? 'today' : ''}">${d}${dayItems(ds).length ? '<i></i>' : ''}</button>`;
   }
   $('#calendar').innerHTML = html;
-  $('#legend').innerHTML = Object.values(CATS).map(c => `<span><span class="dot" style="background:${c[1]}"></span>${c[0]}</span>`).join('');
-  const dt = new Date(sel + 'T00:00'), items = dayItems(sel), sum = {};
+  $('#legend').innerHTML = ['important', 'fixed', 'flex', 'rest'].map(k => `<span><span class="dot" style="background:${CATS[k][1]}"></span>${CATS[k][0]}</span>`).join('');
+  const dt = new Date(sel + 'T00:00'), bl = blocks(sel), sum = {};
   $('#dayTitle').textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${DAYS[dt.getDay()]})`;
-  $('#dayList').innerHTML = items.length ? items.map(s => `
-    <button class="item" data-id="${s.id}" style="border-color:${CATS[s.cat][1]}">
-      <span><b>${esc(s.title)}</b><small>${s.start} – ${s.end} · ${CATS[s.cat][0]}${s.repeat !== 'none' ? ' · 반복' : ''}</small></span></button>`).join('')
-    : '<p class="empty">이 날의 일정이 없습니다. “+ 일정 추가”로 시작해 보세요.</p>';
-  items.forEach(s => sum[s.cat] = (sum[s.cat] || 0) + dur(s) / 60);
-  $('#daySum').innerHTML = Object.keys(sum).map(k => `<span><span class="dot" style="background:${CATS[k][1]}"></span>${CATS[k][0]} ${fmtH(sum[k])}</span>`).join('')
-    + (items.length ? `<b>총 ${fmtH(total(sum))}</b>` : '');
+  $('#hours').innerHTML = Array.from({ length: 25 }, (_, i) => `<span style="top:${i * 24}px">${pad(i)}:00</span>`).join('');
+  $('#dayList').innerHTML = bl.map(b => `<button class="blk" data-id="${b.id}" style="top:${b.a / 60 * 24}px;height:${Math.max((b.b - b.a) / 60 * 24, 16)}px;--c:${CATS[b.cat][1]}"><b>${esc(b.title)}</b><small>${b.start} – ${b.end} (${CATS[b.cat][0]})</small></button>`).join('');
+  bl.forEach(b => sum[b.cat] = (sum[b.cat] || 0) + b.b - b.a);
+  $('#daySum').innerHTML = `<h3>일정 요약 (${pad(dt.getMonth() + 1)}/${pad(dt.getDate())})</h3>`
+    + (bl.length ? Object.keys(CATS).filter(k => sum[k]).map(k => `<div class="li"><span><span class="dot" style="background:${CATS[k][1]}"></span>${CATS[k][0]}</span><span>${fm(sum[k])}</span></div>`).join('')
+      + `<p class="tot">총 사용 시간 ${fm(Object.values(sum).reduce((a, b) => a + b, 0))}</p>` : '<p class="empty">일정이 없습니다.</p>');
 }
 
 function renderAna() {
@@ -78,31 +86,42 @@ function renderAna() {
 }
 
 function renderSta() {
-  const y = view.getFullYear(), m = view.getMonth(), h = monthHours(y, m), t = total(h), all = dim(y, m) * 24;
+  const y = view.getFullYear(), m = view.getMonth(), h = monthHours(y, m), t = total(h), all = dim(y, m) * 24, un = Math.max(all - t, 0);
   const rows = [];
-  for (let i = 3; i >= 0; i--) { const d = new Date(y, m - i, 1); rows.push([d.getMonth() + 1, total(monthHours(d.getFullYear(), d.getMonth()))]); }
-  const max = Math.max(...rows.map(r => r[1]), 1);
-  $('#v-sta').innerHTML = `<div class="head"><h2>월간 통계</h2></div>
-    <div class="cards3"><div class="card">월 전체 시간<b>${all}시간</b></div><div class="card">일정 등록 시간<b>${fmtH(t)}</b></div>
-    <div class="card">시간 확정률<b>${(t / all * 100).toFixed(1)}%</b><span class="muted">미확정 ${fmtH(Math.max(all - t, 0))}</span></div></div>
-    <div class="grid2"><div class="card"><h3>월별 총 사용 시간 비교</h3><div class="bars">${rows.map(r => `<div><i style="height:${r[1] / max * 85}%"></i>${r[0]}월<br>${fmtH(r[1])}</div>`).join('')}</div></div>
-    <div class="card">${donut(h, all)}<div style="margin-top:14px">${Object.keys(CATS).map(k => `<div class="li"><span><span class="dot" style="background:${CATS[k][1]}"></span>${CATS[k][0]}</span><span>${fmtH(h[k])} (${(h[k] / all * 100).toFixed(1)}%)</span></div>`).join('')}
-    <div class="li"><span><span class="dot" style="background:var(--bd)"></span>미확정</span><span>${fmtH(Math.max(all - t, 0))}</span></div></div></div></div>`;
+  for (let i = 3; i >= 0; i--) { const d = new Date(y, m - i, 1); rows.push([d.getMonth() + 1, Math.round(total(monthHours(d.getFullYear(), d.getMonth())))]); }
+  const top = Math.max(100, Math.ceil(Math.max(...rows.map(r => r[1])) / 100) * 100);
+  const lg = Object.keys(CATS).map(k => `<div class="li"><span><span class="dot" style="background:${CATS[k][1]}"></span>${CATS[k][0]} 일정</span><span>${fmtH(h[k])} (${(h[k] / all * 100).toFixed(1)}%)</span></div>`).join('')
+    + `<div class="li"><span><span class="dot" style="background:var(--bd)"></span>미확정시간</span><span>${fmtH(un)} (${(un / all * 100).toFixed(1)}%)</span></div>`;
+  $('#v-sta').innerHTML = `<div class="head"><h2><i class="ico">▥</i>월간 통계 <small class="muted">(${y}년 ${m + 1}월)</small></h2></div>
+    <div class="cards4"><div class="card stat">월 전체 시간<b>${all}시간</b><small>(${dim(y, m)}일 × 24시간)</small></div>
+    <div class="card stat">일정 등록 시간<b>${fmtH(t)}</b></div>
+    <div class="card stat">시간 확정률<b style="color:var(--grn)">${(t / all * 100).toFixed(1)}%</b></div>
+    <div class="card stat">미확정시간 (빈 시간)<b style="color:var(--pri)">${fmtH(un)}</b></div></div>
+    <div class="grid2"><div class="card"><h3>월별 총 사용 시간 비교</h3><div class="chart"><div class="yax">${[4, 3, 2, 1, 0].map(i => `<span>${top / 4 * i}h</span>`).join('')}</div>
+      <div class="plot">${rows.map((r, i) => `<div class="col"><b>${r[1]}h</b><i class="${i === 3 ? 'cur' : ''}" style="height:${r[1] / top * 170}px"></i><em>${r[0]}월</em></div>`).join('')}</div></div></div>
+    <div class="card" style="display:grid;grid-template-columns:190px 1fr;align-items:center;gap:10px">${donut(h, all)}<div>${lg}</div></div></div>`;
 }
 
-function ledgerOf(type) {
-  const k = mk();
-  return S.ledger.filter(e => e.type === type && (e.kind === 'fixed' ? e.date.slice(0, 7) <= k : e.date.slice(0, 7) === k));
-}
+const inMonth = e => e.kind === 'flex' ? e.date.slice(0, 7) === mk() : e.date.slice(0, 7) <= mk();
+const mine = e => e.kind === 'util' ? Math.round(e.amount / (e.people || 1)) : +e.amount;
+const pd = e => e.kind === 'flex' || !!(e.paid && e.paid[mk()]);
+const sumOf = (l, f) => l.reduce((a, e) => a + f(e), 0);
 function renderLed() {
-  const ins = ledgerOf('in'), outs = ledgerOf('out');
-  const sum = l => l.reduce((a, e) => a + +e.amount, 0);
-  $('#ledSum').innerHTML = `<div class="card">총 수입<b style="color:var(--fixed)">${won(sum(ins))}</b></div>
-    <div class="card">총 지출<b style="color:var(--red)">${won(sum(outs))}</b></div>
-    <div class="card">최종 잔액<b>${(sum(ins) - sum(outs) >= 0 ? '+' : '') + won(sum(ins) - sum(outs))}</b></div>`;
-  const list = l => l.length ? l.map(e => `<div class="li"><span>${esc(e.name)} <small class="muted">${e.kind === 'fixed' ? '고정' : '변동'}</small></span>
-    <span>${won(e.amount)} <button data-del="${e.id}" aria-label="삭제">✕</button></span></div>`).join('') : '<p class="empty">내역이 없습니다.</p>';
-  $('#inList').innerHTML = list(ins); $('#outList').innerHTML = list(outs);
+  const L = S.ledger.filter(inMonth), ins = L.filter(e => e.type === 'in'), outs = L.filter(e => e.type === 'out');
+  const fi = ins.filter(e => e.kind === 'fixed'), fo = outs.filter(e => e.kind === 'fixed'), ut = outs.filter(e => e.kind === 'util'), fx = L.filter(e => e.kind === 'flex');
+  const inE = sumOf(ins, mine), inA = sumOf(ins.filter(pd), mine), outE = sumOf(outs, mine), outA = sumOf(outs.filter(pd), mine);
+  $('#ledSum').innerHTML = `<div class="card g">총 수입<b>${won(inA)}</b><small>(예상 / 실제: ${won(inE)} / ${won(inA)})</small></div>
+    <div class="card r">총 지출<b>${won(outA)}</b><small>(예상 / 실제: ${won(outE)} / ${won(outA)})</small></div>
+    <div class="card p">최종 잔액<b>${(inA - outA >= 0 ? '+' : '') + won(inA - outA)}</b></div>`;
+  const tb = (head, rows) => `<table class="tbl"><tr>${head.map(x => `<th>${x}</th>`).join('')}<th></th></tr>${rows || `<tr><td colspan="9" class="empty">내역이 없습니다.</td></tr>`}</table>`;
+  const st = e => `<button class="chip ${pd(e) ? 'ok' : ''}" data-pay="${e.id}">${pd(e) ? (e.type === 'in' ? '입금됨' : '납부됨') : (e.type === 'in' ? '미입금' : '미납')}</button>`;
+  const x = e => `<td><button class="x" data-del="${e.id}" aria-label="삭제">✕</button></td>`;
+  const box = (title, k, kind, body) => `<div class="card"><div class="top2"><h3>${title}</h3><button class="o p" data-t="${k}" data-k="${kind}">+ 항목 추가</button></div>${body}</div>`;
+  $('#ledBody').innerHTML = `<div class="grid3">
+    ${box('고정 수입 목록', 'in', 'fixed', tb(['수입명', '월 예상', '월 실제', '상태'], fi.map(e => `<tr><td>${esc(e.name)}</td><td>${won(e.amount)}</td><td>${won(pd(e) ? e.amount : 0)}</td><td>${st(e)}</td>${x(e)}</tr>`).join('')))}
+    ${box('고정 지출 관리', 'out', 'fixed', tb(['항목', '주기', '금액', '상태'], fo.map(e => `<tr><td>${esc(e.name)}</td><td>매월</td><td>${won(e.amount)}</td><td>${st(e)}</td>${x(e)}</tr>`).join('')))}
+    ${box('공과금·월세 관리', 'out', 'util', tb(['항목', '인원', '전체 금액', '내 부담액'], ut.map(e => `<tr><td>${esc(e.name)}</td><td>${e.people || 1}인</td><td>${won(e.amount)}</td><td>${won(mine(e))}</td>${x(e)}</tr>`).join('')))}</div>
+    <div class="card"><h3>변동 내역 (이번 달)</h3>${tb(['구분', '항목', '금액'], fx.map(e => `<tr><td>${e.type === 'in' ? '수입' : '지출'}</td><td>${esc(e.name)}</td><td>${won(e.amount)}</td>${x(e)}</tr>`).join(''))}</div>`;
 }
 
 function renderWor() {
@@ -116,7 +135,7 @@ function renderWor() {
 
 function render() {
   $('#mLabel').textContent = `${view.getFullYear()}년 ${view.getMonth() + 1}월`;
-  $('#monthNav').style.visibility = tab === 'set' ? 'hidden' : 'visible';
+  $('#monthNav').style.visibility = (tab === 'set' || tab === 'cal') ? 'hidden' : 'visible';
   ({ cal: renderCal, ana: renderAna, sta: renderSta, led: renderLed, wor: renderWor, set() {} })[tab]();
   document.documentElement.dataset.theme = S.theme;
   $('#theme').value = S.theme;
@@ -158,23 +177,29 @@ $('#schForm').onsubmit = () => {
 };
 $('#schDel').onclick = () => { S.schedules = S.schedules.filter(x => x.id !== editId); save(); $('#schDlg').close(); render(); };
 
+$('#prev2').onclick = () => shift(-1); $('#next2').onclick = () => shift(1);
 // 가계부
 let ledType = 'in';
-function openLed(t) {
-  ledType = t; $('#ledForm').reset();
+function openLed(t, k) {
+  const f = $('#ledForm'); ledType = t; f.reset();
   $('#ledTitle').textContent = t === 'in' ? '수입 추가' : '지출 추가';
-  $('#ledForm').date.value = mk() + '-01';
+  f.kind.options[2].hidden = t === 'in'; f.kind.value = k;
+  $('#ledPeople').hidden = k !== 'util'; f.date.value = mk() + '-01';
   $('#ledDlg').showModal();
 }
-$('#addIn').onclick = () => openLed('in'); $('#addOut').onclick = () => openLed('out');
-$('#ledForm').onsubmit = () => {
-  const f = $('#ledForm');
-  S.ledger.push({ id: uid(), type: ledType, kind: f.kind.value, name: f.name.value.trim(), amount: +f.amount.value, date: f.date.value });
+$('#ledForm').kind.onchange = e => $('#ledPeople').hidden = e.target.value !== 'util';
+$('#v-led').onclick = e => {
+  const a = e.target.closest('[data-t]'), d = e.target.closest('[data-del]'), p = e.target.closest('[data-pay]');
+  if (a) return openLed(a.dataset.t, a.dataset.k);
+  if (d) S.ledger = S.ledger.filter(x => x.id !== d.dataset.del);
+  else if (p) { const l = S.ledger.find(x => x.id === p.dataset.pay); l.paid = l.paid || {}; l.paid[mk()] = !l.paid[mk()]; }
+  else return;
   save(); render();
 };
-$('#v-led').onclick = e => {
-  const b = e.target.closest('[data-del]'); if (!b) return;
-  S.ledger = S.ledger.filter(x => x.id !== b.dataset.del); save(); render();
+$('#ledForm').onsubmit = () => {
+  const f = $('#ledForm');
+  S.ledger.push({ id: uid(), type: ledType, kind: f.kind.value, name: f.name.value.trim(), amount: +f.amount.value, people: +f.people.value || 1, date: f.date.value });
+  save(); render();
 };
 
 // 운동
